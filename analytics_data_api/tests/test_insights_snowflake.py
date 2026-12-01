@@ -624,6 +624,8 @@ class InsightsSnowflakeCourseSummaryQueryTests(SimpleTestCase):
         self.assertIn('total_engaged_learners AS total_engagements', sql)
         self.assertIn('b2b_count,', sql)
         self.assertIn('b2c_count,', sql)
+        self.assertIn('subscription_count,', sql)
+        self.assertIn('alacarte_count,', sql)
         self.assertNotIn('WHERE course_id IN', sql)
         self.assertIn("POSITION('/' IN source.course_id)", sql)
         self.assertEqual(params, {})
@@ -1179,6 +1181,8 @@ class InsightsSnowflakeCourseSummaryMapperTests(SimpleTestCase):
                 'PASSING_USERS': None,
                 'B2B_COUNT': 1,
                 'B2C_COUNT': 2,
+                'SUBSCRIPTION_COUNT': 0,
+                'ALACARTE_COUNT': 1,
                 'CREATED': created,
             },
             {
@@ -1196,6 +1200,8 @@ class InsightsSnowflakeCourseSummaryMapperTests(SimpleTestCase):
                 'PASSING_USERS': 6,
                 'B2B_COUNT': 0,
                 'B2C_COUNT': 4,
+                'SUBSCRIPTION_COUNT': 2,
+                'ALACARTE_COUNT': 1,
                 'CREATED': later_created,
             },
         ]
@@ -1241,12 +1247,16 @@ class InsightsSnowflakeCourseSummaryMapperTests(SimpleTestCase):
         self.assertEqual(summary['b2b_count'], 1)
         self.assertEqual(summary['b2c_count'], 6)
         self.assertEqual(summary['sales_model'], 'Mixed')
+        self.assertEqual(summary['subscription_count'], 2)
+        self.assertEqual(summary['alacarte_count'], 2)
+        self.assertEqual(summary['funding_model'], 'Mixed')
         self.assertEqual(summary['recent_count_change'], 5)
         self.assertEqual(summary['programs'], ['program-1'])
         self.assertNotIn(enrollment_modes.PROFESSIONAL_NO_ID, summary['enrollment_modes'])
         self.assertEqual(summary['enrollment_modes'][enrollment_modes.PROFESSIONAL]['count'], 7)
         self.assertNotIn('passing_users', summary['enrollment_modes'][enrollment_modes.PROFESSIONAL])
         self.assertNotIn('b2b_count', summary['enrollment_modes'][enrollment_modes.PROFESSIONAL])
+        self.assertNotIn('alacarte_count', summary['enrollment_modes'][enrollment_modes.PROFESSIONAL])
 
     def test_map_course_summary_rows_deduplicates_unfiltered_mixed_format_rows(self):
         row = {
@@ -1263,6 +1273,8 @@ class InsightsSnowflakeCourseSummaryMapperTests(SimpleTestCase):
             'PASSING_USERS': 2,
             'B2B_COUNT': 0,
             'B2C_COUNT': 10,
+            'SUBSCRIPTION_COUNT': 0,
+            'ALACARTE_COUNT': 2,
             'CREATED': datetime.datetime(2014, 1, 2, tzinfo=datetime.timezone.utc),
         }
         canonical_row = dict(row, COURSE_ID=COURSE_ID)
@@ -1291,6 +1303,8 @@ class InsightsSnowflakeCourseSummaryMapperTests(SimpleTestCase):
             'PASSING_USERS': 0,
             'B2B_COUNT': 0,
             'B2C_COUNT': 1,
+            'SUBSCRIPTION_COUNT': 0,
+            'ALACARTE_COUNT': 0,
             'CREATED': datetime.datetime(2014, 1, 2, tzinfo=datetime.timezone.utc),
         }
 
@@ -1314,6 +1328,8 @@ class InsightsSnowflakeCourseSummaryMapperTests(SimpleTestCase):
             'PASSING_USERS': 0,
             'B2B_COUNT': 0,
             'B2C_COUNT': 1,
+            'SUBSCRIPTION_COUNT': 0,
+            'ALACARTE_COUNT': 0,
             'CREATED': datetime.datetime(2014, 1, 2, tzinfo=datetime.timezone.utc),
         }
 
@@ -1342,6 +1358,8 @@ class InsightsSnowflakeCourseSummaryMapperTests(SimpleTestCase):
                 'passing_users': 6,
                 'b2b_count': 4,
                 'b2c_count': 0,
+                'subscription_count': 4,
+                'alacarte_count': 0,
                 'created': created,
             },
             {
@@ -1359,6 +1377,8 @@ class InsightsSnowflakeCourseSummaryMapperTests(SimpleTestCase):
                 'passing_users': 0,
                 'b2b_count': 0,
                 'b2c_count': 3,
+                'subscription_count': 0,
+                'alacarte_count': 0,
                 'created': created,
             },
         ]
@@ -1386,6 +1406,8 @@ class InsightsSnowflakeCourseSummaryMapperTests(SimpleTestCase):
             'PASSING_USERS': 0,
             'B2B_COUNT': 0,
             'B2C_COUNT': count,
+            'SUBSCRIPTION_COUNT': 0,
+            'ALACARTE_COUNT': 0,
             'CREATED': datetime.datetime(2014, 1, 2, tzinfo=datetime.timezone.utc),
             'TOTAL_ENGAGEMENTS': total_engagements,
         }
@@ -1463,6 +1485,8 @@ class InsightsSnowflakeCourseSummaryMapperTests(SimpleTestCase):
             'CUMULATIVE_COUNT': 10,
             'COUNT_CHANGE_7_DAYS': 0,
             'PASSING_USERS': 0,
+            'SUBSCRIPTION_COUNT': 0,
+            'ALACARTE_COUNT': 0,
             'CREATED': datetime.datetime(2014, 1, 2, tzinfo=datetime.timezone.utc),
         }
         cases = (
@@ -1481,6 +1505,42 @@ class InsightsSnowflakeCourseSummaryMapperTests(SimpleTestCase):
                 self.assertEqual(mapped_rows[0]['b2b_count'], b2b_count)
                 self.assertEqual(mapped_rows[0]['b2c_count'], b2c_count)
                 self.assertEqual(mapped_rows[0]['sales_model'], sales_model)
+
+    def test_map_course_summary_rows_sets_funding_model(self):
+        # Free learners are in neither count, so a course with learners can still have no funding model.
+        row = {
+            'COURSE_ID': COURSE_ID,
+            'CATALOG_COURSE_TITLE': 'Title',
+            'CATALOG_COURSE': 'Catalog',
+            'START_TIME': None,
+            'END_TIME': None,
+            'PACING_TYPE': 'instructor',
+            'AVAILABILITY': 'Current',
+            'ENROLLMENT_MODE': 'verified',
+            'COUNT': 10,
+            'CUMULATIVE_COUNT': 10,
+            'COUNT_CHANGE_7_DAYS': 0,
+            'PASSING_USERS': 0,
+            'B2B_COUNT': 0,
+            'B2C_COUNT': 10,
+            'CREATED': datetime.datetime(2014, 1, 2, tzinfo=datetime.timezone.utc),
+        }
+        cases = (
+            (5, 0, 'Subscription'),
+            (0, 3, 'À la carte'),
+            (2, 1, 'Mixed'),
+            (0, 0, None),
+        )
+
+        for subscription_count, alacarte_count, funding_model in cases:
+            with self.subTest(subscription_count=subscription_count, alacarte_count=alacarte_count):
+                mapped_rows = map_course_summary_rows([
+                    dict(row, SUBSCRIPTION_COUNT=subscription_count, ALACARTE_COUNT=alacarte_count),
+                ])
+
+                self.assertEqual(mapped_rows[0]['subscription_count'], subscription_count)
+                self.assertEqual(mapped_rows[0]['alacarte_count'], alacarte_count)
+                self.assertEqual(mapped_rows[0]['funding_model'], funding_model)
 
 
 class InsightsSnowflakeVideoMapperTests(SimpleTestCase):

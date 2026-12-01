@@ -75,8 +75,9 @@ class CourseSummariesViewTests(  # pylint: disable=too-many-public-methods
     def expected_result(self, item_id, modes=None, availability='Current', programs=False, recent_count_change=None,  # pylint: disable=arguments-differ
                         total_engagements=None, engagement_rate=None, sales=None):
         """
-        Expected summary information for a course and modes to populate with data. `sales` sets b2b_count, b2c_count
-        and sales_model, which are null when the data has none (as from Aurora).
+        Expected summary information for a course and modes to populate with data. `sales` sets b2b_count, b2c_count,
+        sales_model, subscription_count, alacarte_count and funding_model, which are null when the data has none (as
+        from Aurora).
         """
         summary = super().expected_result(item_id)
 
@@ -104,6 +105,9 @@ class CourseSummariesViewTests(  # pylint: disable=too-many-public-methods
             ('b2b_count', None),
             ('b2c_count', None),
             ('sales_model', None),
+            ('subscription_count', None),
+            ('alacarte_count', None),
+            ('funding_model', None),
             ('enrollment_modes', {}),
         ])
         summary.update(sales or {})
@@ -316,7 +320,10 @@ class CourseSummariesViewTests(  # pylint: disable=too-many-public-methods
 
     def test_get_uses_snowflake_service_when_global_flag_enabled(self):
         course_id = CourseSamples.course_ids[1]
-        sales = {'b2b_count': 3, 'b2c_count': 7, 'sales_model': 'Mixed'}
+        sales = {
+            'b2b_count': 3, 'b2c_count': 7, 'sales_model': 'Mixed',
+            'subscription_count': 0, 'alacarte_count': 2, 'funding_model': 'À la carte',
+        }
         snowflake_data = [self.snowflake_summary(course_id, sales=sales)]
 
         with patch(

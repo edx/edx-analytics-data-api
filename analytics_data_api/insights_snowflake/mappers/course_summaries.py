@@ -8,8 +8,11 @@ from analytics_data_api.constants import enrollment_modes
 from analytics_data_api.insights_snowflake.course_ids import get_course_id_variants, get_response_course_id
 
 COUNT_FIELDS = ('count', 'cumulative_count', 'count_change_7_days', 'passing_users')
-# Learners who enrolled through a company (B2B) or on their own (B2C). Summed per course run only, not per mode.
-SALES_COUNT_FIELDS = ('b2b_count', 'b2c_count')
+# Learners who enrolled through a company (B2B) or on their own (B2C), and paying learners on a subscription or a
+# single (à la carte) purchase; free learners are in neither of the last two. Summed per course run only, not per mode.
+SALES_COUNT_FIELDS = ('b2b_count', 'b2c_count', 'subscription_count', 'alacarte_count')
+SALES_MODEL_LABELS = (('b2b_count', 'B2B'), ('b2c_count', 'B2C'))
+FUNDING_MODEL_LABELS = (('alacarte_count', 'À la carte'), ('subscription_count', 'Subscription'))
 SUMMARY_META_FIELDS = (
     'catalog_course_title',
     'catalog_course',
@@ -88,17 +91,15 @@ def _base_course_summary(course_id):
     return summary
 
 
-def _sales_model(summary):
-    """Return B2B, B2C or Mixed from the course run's learners in each, or None when it has none."""
-    has_b2b = summary['b2b_count'] > 0
-    has_b2c = summary['b2c_count'] > 0
-    if has_b2b and has_b2c:
+def _model(summary, labels):
+    """
+    Return the label of the one count in `labels` the course run has learners in, Mixed when it has learners in both,
+    or None when it has none.
+    """
+    present = [label for field, label in labels if summary[field] > 0]
+    if len(present) > 1:
         return 'Mixed'
-    if has_b2b:
-        return 'B2B'
-    if has_b2c:
-        return 'B2C'
-    return None
+    return present[0] if present else None
 
 
 def _programs_by_course(program_rows):
@@ -180,7 +181,8 @@ def map_course_summary_rows(summary_rows, program_rows=None, recent_rows=None, e
                 for field in COUNT_FIELDS + SALES_COUNT_FIELDS
             })
 
-        summary['sales_model'] = _sales_model(summary)
+        summary['sales_model'] = _model(summary, SALES_MODEL_LABELS)
+        summary['funding_model'] = _model(summary, FUNDING_MODEL_LABELS)
 
         if recent_counts is not None:
             summary['recent_count_change'] = summary['count'] - recent_counts.get(course_id, 0)
