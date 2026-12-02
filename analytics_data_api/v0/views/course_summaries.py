@@ -59,12 +59,13 @@ class CourseSummariesView(InsightsDataSourceResponseMixin, APIListView):
               Null when the data source doesn't have it.
             * sales_model: B2B or B2C when the course's current learners enrolled only that way, Mixed when both.
               Null when the course has no current learners or the data source doesn't have it.
-            * subscription_count: The count of currently enrolled learners who pay through a subscription across modes.
-              Null when the data source doesn't have it.
-            * alacarte_count: The count of currently enrolled learners who paid for this course on its own (à la carte)
-              across modes. Free learners are in neither count. Null when the data source doesn't have it.
-            * funding_model: À la carte or Subscription when the course's paying learners paid only that way, Mixed
-              when both. Null when the course has no paying learners or the data source doesn't have it.
+            * subscription_count: The count of currently enrolled learners whose enrollment is on a paid subscription
+              across modes. Null when the data source doesn't have it.
+            * alacarte_count: The count of currently enrolled learners whose enrollment was paid for as a single
+              purchase (à la carte), by the learner or an organization, across modes. Free learners are in neither
+              count. Null when the data source doesn't have it.
+            * funding_model: À la carte or Subscription when the course's paid enrollments are all of that kind, Mixed
+              when both. Null when the course has no paid enrollments or the data source doesn't have it.
             * enrollment_modes: For each enrollment mode, the count, cumulative_count, and count_change_7_days.
             * created: The date the counts were computed.
             * programs: List of program IDs that this course is a part of.

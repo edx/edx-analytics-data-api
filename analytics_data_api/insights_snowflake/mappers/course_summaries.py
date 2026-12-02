@@ -8,8 +8,9 @@ from analytics_data_api.constants import enrollment_modes
 from analytics_data_api.insights_snowflake.course_ids import get_course_id_variants, get_response_course_id
 
 COUNT_FIELDS = ('count', 'cumulative_count', 'count_change_7_days', 'passing_users')
-# Learners who enrolled through a company (B2B) or on their own (B2C), and paying learners on a subscription or a
-# single (à la carte) purchase; free learners are in neither of the last two. Summed per course run only, not per mode.
+# Learners who enrolled through a company (B2B) or on their own (B2C), and learners whose enrollment is on a paid
+# subscription or was paid for as a single (à la carte) purchase, by the learner or an organization; free learners are
+# in neither of the last two. Summed per course run only, not per mode.
 SALES_COUNT_FIELDS = ('b2b_count', 'b2c_count', 'subscription_count', 'alacarte_count')
 SALES_MODEL_LABELS = (('b2b_count', 'B2B'), ('b2c_count', 'B2C'))
 FUNDING_MODEL_LABELS = (('alacarte_count', 'À la carte'), ('subscription_count', 'Subscription'))
