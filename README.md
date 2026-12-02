@@ -17,14 +17,14 @@
 | analytics\_data\_api/insights\_snowflake/course\_ids.py                               |       72 |        0 |       20 |        0 |    100% |           |
 | analytics\_data\_api/insights\_snowflake/mappers/\_\_init\_\_.py                      |        0 |        0 |        0 |        0 |    100% |           |
 | analytics\_data\_api/insights\_snowflake/mappers/activity.py                          |       24 |        0 |        6 |        0 |    100% |           |
-| analytics\_data\_api/insights\_snowflake/mappers/course\_summaries.py                 |       92 |        0 |       32 |        0 |    100% |           |
+| analytics\_data\_api/insights\_snowflake/mappers/course\_summaries.py                 |      103 |        0 |       38 |        0 |    100% |           |
 | analytics\_data\_api/insights\_snowflake/mappers/enrollment.py                        |       66 |        0 |       16 |        0 |    100% |           |
 | analytics\_data\_api/insights\_snowflake/mappers/performance.py                       |       35 |        5 |       14 |        5 |     80% |21, 28, 35, 52, 55 |
 | analytics\_data\_api/insights\_snowflake/mappers/programs.py                          |       18 |        0 |        6 |        0 |    100% |           |
 | analytics\_data\_api/insights\_snowflake/mappers/videos.py                            |       18 |        0 |        4 |        0 |    100% |           |
 | analytics\_data\_api/insights\_snowflake/queries/\_\_init\_\_.py                      |        0 |        0 |        0 |        0 |    100% |           |
 | analytics\_data\_api/insights\_snowflake/queries/activity.py                          |       12 |        0 |        2 |        0 |    100% |           |
-| analytics\_data\_api/insights\_snowflake/queries/course\_summaries.py                 |       36 |        1 |        8 |        1 |     95% |        79 |
+| analytics\_data\_api/insights\_snowflake/queries/course\_summaries.py                 |       36 |        1 |        8 |        1 |     95% |        80 |
 | analytics\_data\_api/insights\_snowflake/queries/enrollment.py                        |       32 |        0 |        4 |        0 |    100% |           |
 | analytics\_data\_api/insights\_snowflake/queries/performance.py                       |       12 |        0 |        0 |        0 |    100% |           |
 | analytics\_data\_api/insights\_snowflake/queries/programs.py                          |       17 |        0 |        4 |        0 |    100% |           |
@@ -48,7 +48,7 @@
 | analytics\_data\_api/renderers.py                                                     |       41 |        0 |       16 |        0 |    100% |           |
 | analytics\_data\_api/snowflake\_client.py                                             |       68 |        0 |       16 |        1 |     99% | 141-\>143 |
 | analytics\_data\_api/tests/\_\_init\_\_.py                                            |        0 |        0 |        0 |        0 |    100% |           |
-| analytics\_data\_api/tests/test\_insights\_snowflake.py                               |      762 |        0 |        6 |        0 |    100% |           |
+| analytics\_data\_api/tests/test\_insights\_snowflake.py                               |      799 |        0 |        8 |        0 |    100% |           |
 | analytics\_data\_api/tests/test\_middleware.py                                        |       38 |        0 |        0 |        0 |    100% |           |
 | analytics\_data\_api/tests/test\_monitoring.py                                        |       57 |        0 |        0 |        0 |    100% |           |
 | analytics\_data\_api/tests/test\_renderers.py                                         |       37 |        0 |        0 |        0 |    100% |           |
@@ -62,14 +62,14 @@
 | analytics\_data\_api/v0/apps.py                                                       |        3 |        0 |        0 |        0 |    100% |           |
 | analytics\_data\_api/v0/exceptions.py                                                 |       28 |        2 |        0 |        0 |     93% |     20-21 |
 | analytics\_data\_api/v0/models.py                                                     |      181 |        1 |        0 |        0 |     99% |       257 |
-| analytics\_data\_api/v0/serializers.py                                                |      290 |       19 |       32 |        1 |     94% |160-161, 169, 220-224, 257-261, 373, 376, 379, 382, 487, 490, 493, 496 |
+| analytics\_data\_api/v0/serializers.py                                                |      292 |       19 |       32 |        1 |     94% |160-161, 169, 220-224, 257-261, 373, 376, 379, 382, 487, 490, 493, 496 |
 | analytics\_data\_api/v0/tests/\_\_init\_\_.py                                         |        0 |        0 |        0 |        0 |    100% |           |
 | analytics\_data\_api/v0/tests/test\_models.py                                         |       21 |        0 |        0 |        0 |    100% |           |
 | analytics\_data\_api/v0/tests/test\_serializers.py                                    |       40 |        0 |        0 |        0 |    100% |           |
 | analytics\_data\_api/v0/tests/test\_urls.py                                           |       18 |        0 |        0 |        0 |    100% |           |
 | analytics\_data\_api/v0/tests/utils.py                                                |       20 |        0 |        6 |        0 |    100% |           |
 | analytics\_data\_api/v0/tests/views/\_\_init\_\_.py                                   |       94 |        1 |       14 |        0 |     99% |        96 |
-| analytics\_data\_api/v0/tests/views/test\_course\_summaries.py                        |      201 |        0 |       18 |        1 |     99% | 45-\>exit |
+| analytics\_data\_api/v0/tests/views/test\_course\_summaries.py                        |      222 |        0 |       18 |        1 |     99% | 45-\>exit |
 | analytics\_data\_api/v0/tests/views/test\_courses.py                                  |      680 |        0 |       34 |        2 |     99% |173-\>175, 751-\>753 |
 | analytics\_data\_api/v0/tests/views/test\_enterprise\_learner\_engagements.py         |       39 |        0 |        2 |        0 |    100% |           |
 | analytics\_data\_api/v0/tests/views/test\_problems.py                                 |      129 |        0 |        2 |        0 |    100% |           |
@@ -84,7 +84,7 @@
 | analytics\_data\_api/v0/urls/programs.py                                              |        4 |        0 |        0 |        0 |    100% |           |
 | analytics\_data\_api/v0/urls/videos.py                                                |        8 |        0 |        2 |        0 |    100% |           |
 | analytics\_data\_api/v0/views/\_\_init\_\_.py                                         |       57 |        1 |        6 |        0 |     98% |       146 |
-| analytics\_data\_api/v0/views/course\_summaries.py                                    |      132 |        1 |       48 |        1 |     99% |       268 |
+| analytics\_data\_api/v0/views/course\_summaries.py                                    |      132 |        1 |       48 |        1 |     99% |       274 |
 | analytics\_data\_api/v0/views/courses.py                                              |      317 |        4 |       74 |        5 |     98% |152-\>155, 302-\>305, 745-748, 757, 771-\>761 |
 | analytics\_data\_api/v0/views/learners.py                                             |       37 |        0 |        4 |        0 |    100% |           |
 | analytics\_data\_api/v0/views/problems.py                                             |       76 |        1 |       22 |        1 |     98% |        92 |
@@ -93,7 +93,7 @@
 | analytics\_data\_api/v0/views/videos.py                                               |       25 |        0 |        4 |        0 |    100% |           |
 | analytics\_data\_api/v1/\_\_init\_\_.py                                               |        0 |        0 |        0 |        0 |    100% |           |
 | analytics\_data\_api/v1/urls.py                                                       |       11 |        0 |        2 |        0 |    100% |           |
-| **TOTAL**                                                                             | **5123** |   **71** |  **588** |   **25** | **98%** |           |
+| **TOTAL**                                                                             | **5194** |   **71** |  **596** |   **25** | **98%** |           |
 
 
 ## Setup coverage badge
