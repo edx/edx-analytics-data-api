@@ -55,7 +55,8 @@ SELECT
     passing_users,
     b2b_count,
     b2c_count,
-    created
+    created,
+    total_engaged_learners AS total_engagements
 FROM {from_clause}
 {where_clause}
 ORDER BY course_id, enrollment_mode
