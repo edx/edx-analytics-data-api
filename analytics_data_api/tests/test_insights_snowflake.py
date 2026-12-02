@@ -2104,6 +2104,24 @@ class InsightsSnowflakeCourseSummaryDateRangeTests(SimpleTestCase):  # pylint: d
         self.assertEqual(summary['cumulative_count'], 0)
         self.assertEqual(summary['count_change_7_days'], 2)
 
+    def test_map_course_summary_rows_reads_range_dates_given_as_timestamps(self):
+        # Snowflake can return the DATE column as a timestamp; it must still match the dates of the range window.
+        def at_midnight(date):
+            return datetime.datetime.combine(date, datetime.time(), tzinfo=datetime.timezone.utc)
+
+        summary = map_course_summary_rows(
+            [self.summary_row(enrollment_modes.AUDIT, 100, 150)],
+            range_rows=[
+                self.range_row(at_midnight(self.BEFORE_START), 90, 140),
+                self.range_row(at_midnight(self.LATEST), 100, 150),
+            ],
+            range_mode_rows=[],
+            range_window=(self.BEFORE_START, self.LATEST),
+        )[0]
+
+        self.assertEqual(summary['count'], 100)
+        self.assertEqual(summary['cumulative_count'], 10)
+
     def test_map_course_summary_rows_without_a_range_is_unchanged(self):
         summary = map_course_summary_rows([self.summary_row(enrollment_modes.AUDIT, 100, 150)])[0]
 
