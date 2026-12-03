@@ -1905,6 +1905,8 @@ class InsightsSnowflakeCourseSummaryDateRangeTests(SimpleTestCase):  # pylint: d
             'passing_users': 1,
             'b2b_count': 1,
             'b2c_count': count - 1,
+            'subscription_count': 1,
+            'alacarte_count': 0,
             'total_engagements': 3,
             'created': datetime.datetime(2026, 10, 25, tzinfo=datetime.timezone.utc),
         }
@@ -2132,7 +2134,8 @@ class InsightsSnowflakeCourseSummaryDateRangeTests(SimpleTestCase):  # pylint: d
         self.assertEqual(summary['sales_model'], 'Mixed')
 
     def test_map_course_summary_rows_clears_the_sales_fields_for_a_range(self):
-        # The B2B/B2C split has no data by date yet, so a range must not show the all-time split with range counts.
+        # The B2B/B2C and subscription/à la carte splits have no data by date yet, so a range must not show the
+        # all-time splits with range counts.
         summary = map_course_summary_rows(
             [self.summary_row(enrollment_modes.AUDIT, 100, 150)],
             range_rows=[self.range_row(self.BEFORE_START, 90, 140), self.range_row(self.LATEST, 100, 150)],
@@ -2145,6 +2148,9 @@ class InsightsSnowflakeCourseSummaryDateRangeTests(SimpleTestCase):  # pylint: d
         self.assertIsNone(summary['b2b_count'])
         self.assertIsNone(summary['b2c_count'])
         self.assertIsNone(summary['sales_model'])
+        self.assertIsNone(summary['subscription_count'])
+        self.assertIsNone(summary['alacarte_count'])
+        self.assertIsNone(summary['funding_model'])
 
     def test_map_course_summary_rows_clears_the_engagement_fields_for_a_range(self):
         # engagement_rate is computed in _postprocess_course_summary, so the range must clear it after that step.
