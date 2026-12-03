@@ -575,6 +575,9 @@ class CourseMetaSummaryEnrollmentSerializer(ModelSerializerWithCreatedField, Dyn
     b2b_count = serializers.IntegerField(default=None)
     b2c_count = serializers.IntegerField(default=None)
     sales_model = serializers.CharField(default=None)
+    subscription_count = serializers.IntegerField(default=None)
+    alacarte_count = serializers.IntegerField(default=None)
+    funding_model = serializers.CharField(default=None)
     enrollment_modes = serializers.SerializerMethodField()
     programs = serializers.SerializerMethodField()
 

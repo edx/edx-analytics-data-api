@@ -55,6 +55,8 @@ SELECT
     passing_users,
     b2b_count,
     b2c_count,
+    subscription_count,
+    alacarte_count,
     created,
     total_engaged_learners AS total_engagements
 FROM {from_clause}
