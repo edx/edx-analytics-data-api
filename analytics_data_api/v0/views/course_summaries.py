@@ -72,8 +72,11 @@ class CourseSummariesView(InsightsDataSourceResponseMixin, APIListView):
             * enrollment_modes: For each enrollment mode, the count, cumulative_count, and count_change_7_days.
 
         With a date range (last_days, or start_date and end_date), count is the count on the range's end date and
-        cumulative_count the number of enrollments made in the range, in total and for each mode. The other values
-        are unchanged, except those that have no data by date yet, which are null.
+        cumulative_count the number of enrollments made in the range, in total and for each mode. b2b_count,
+        b2c_count, subscription_count and alacarte_count are those on the range's end date, and sales_model and
+        funding_model follow them. total_engagements is the number of distinct learners who engaged in the range
+        (null for course runs without engagement data), and engagement_rate divides it by count. The other values are
+        unchanged.
             * created: The date the counts were computed.
             * programs: List of program IDs that this course is a part of.
 

@@ -6,12 +6,15 @@ from analytics_data_api.insights_snowflake.client import fetch_all, get_qualifie
 from analytics_data_api.insights_snowflake.course_ids import (
     build_preferred_course_id_filter,
     build_unfiltered_course_id_filter,
+    get_course_id_variants,
 )
 
 COURSE_META_SUMMARY_ENROLLMENT_TABLE = 'COURSE_META_SUMMARY_ENROLLMENT'
 COURSE_PROGRAM_METADATA_TABLE = 'COURSE_PROGRAM_METADATA'
 COURSE_ENROLLMENT_DAILY_TABLE = 'COURSE_ENROLLMENT_DAILY'
 COURSE_ENROLLMENT_MODE_DAILY_TABLE = 'COURSE_ENROLLMENT_MODE_DAILY'
+# One row per course run, learner and date on which the learner completed at least one block (a view in INSIGHTS).
+COURSE_ENGAGED_LEARNERS_DAILY_TABLE = 'COURSE_ENGAGED_LEARNERS_DAILY'
 
 
 def _date_value(value):
@@ -201,14 +204,61 @@ ORDER BY course_id, date
 
 
 def get_course_range_enrollment_rows(course_ids=None, dates=()):
-    """Return the course enrollment counts (current and cumulative) on the given dates."""
+    """Return the course enrollment counts (current, cumulative, B2B/B2C and subscription/à la carte) on the given
+    dates."""
     return _get_enrollment_rows_on_dates(
         COURSE_ENROLLMENT_DAILY_TABLE,
-        ['course_id', '"DATE" AS date', '"COUNT" AS count', 'cumulative_count'],
+        [
+            'course_id',
+            '"DATE" AS date',
+            '"COUNT" AS count',
+            'cumulative_count',
+            'b2b_count',
+            'b2c_count',
+            'subscription_count',
+            'alacarte_count',
+        ],
         ('"DATE"',),
         course_ids,
         dates,
     )
+
+
+def get_course_range_engagement_rows(course_ids=None, after_date=None, end_date=None):
+    """Return the distinct learners who engaged in each course run after after_date, up to end_date included.
+
+    A course is matched in both its canonical and legacy forms; the mapper keeps the canonical row when both have
+    learners. There is no canonical-preference subquery: on this learner-level table it would run for every row.
+    """
+    table_name = get_qualified_table_name(COURSE_ENGAGED_LEARNERS_DAILY_TABLE)
+    params = {
+        'after_date': _date_value(after_date),
+        'end_date': _date_value(end_date),
+    }
+    course_filter = ''
+    if course_ids:
+        course_id_values = list(dict.fromkeys(
+            value
+            for course_id in course_ids
+            for value in get_course_id_variants(course_id)
+            if value is not None
+        ))
+        param_names = ['course_id_{}'.format(index) for index in range(len(course_id_values))]
+        params.update(zip(param_names, course_id_values))
+        course_filter = 'AND course_id IN ({})'.format(', '.join('%({})s'.format(name) for name in param_names))
+    sql = """
+SELECT
+    course_id,
+    COUNT(DISTINCT user_id) AS total_engagements
+FROM {table_name}
+WHERE engaged_date > %(after_date)s
+    AND engaged_date <= %(end_date)s
+{course_filter}
+GROUP BY course_id
+ORDER BY course_id
+""".format(table_name=table_name, course_filter=course_filter)
+
+    return fetch_all(sql, params, table_name=COURSE_ENGAGED_LEARNERS_DAILY_TABLE)
 
 
 def get_course_range_mode_enrollment_rows(course_ids=None, dates=()):

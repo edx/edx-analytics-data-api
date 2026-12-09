@@ -20,11 +20,7 @@ from analytics_data_api.insights_snowflake.course_ids import (
     get_response_course_id,
 )
 from analytics_data_api.insights_snowflake.mappers.activity import map_course_activity_weekly_rows
-from analytics_data_api.insights_snowflake.mappers.course_summaries import (
-    FIELDS_WITHOUT_RANGE_DATA,
-    _clear_fields_without_range_data,
-    map_course_summary_rows,
-)
+from analytics_data_api.insights_snowflake.mappers.course_summaries import map_course_summary_rows
 from analytics_data_api.insights_snowflake.mappers.enrollment import (
     map_course_enrollment_daily_rows,
     map_course_enrollment_education_rows,
@@ -40,6 +36,7 @@ from analytics_data_api.insights_snowflake.mappers.programs import map_program_m
 from analytics_data_api.insights_snowflake.mappers.videos import map_course_video_rows, map_video_timeline_rows
 from analytics_data_api.insights_snowflake.queries.activity import get_course_activity_weekly_rows
 from analytics_data_api.insights_snowflake.queries.course_summaries import (
+    COURSE_ENGAGED_LEARNERS_DAILY_TABLE,
     COURSE_ENROLLMENT_DAILY_TABLE,
     COURSE_ENROLLMENT_MODE_DAILY_TABLE,
     COURSE_META_SUMMARY_ENROLLMENT_TABLE,
@@ -48,6 +45,7 @@ from analytics_data_api.insights_snowflake.queries.course_summaries import \
     COURSE_PROGRAM_METADATA_TABLE as COURSE_SUMMARY_PROGRAM_METADATA_TABLE
 from analytics_data_api.insights_snowflake.queries.course_summaries import (
     get_course_enrollment_latest_date,
+    get_course_range_engagement_rows,
     get_course_range_enrollment_rows,
     get_course_range_mode_enrollment_rows,
     get_course_recent_enrollment_rows,
@@ -1848,6 +1846,7 @@ class InsightsSnowflakeServiceTests(SimpleTestCase):
             range_rows=None,
             range_mode_rows=None,
             range_window=None,
+            range_engagement_rows=None,
         )
 
     @patch('analytics_data_api.insights_snowflake.service.map_course_summary_rows')
@@ -1879,6 +1878,7 @@ class InsightsSnowflakeServiceTests(SimpleTestCase):
             range_rows=None,
             range_mode_rows=None,
             range_window=None,
+            range_engagement_rows=None,
         )
 
 
@@ -1912,10 +1912,12 @@ class InsightsSnowflakeCourseSummaryDateRangeTests(SimpleTestCase):  # pylint: d
         }
 
     @staticmethod
-    def range_row(date, count, cumulative_count, course_id=COURSE_ID, mode=None):
+    def range_row(date, count, cumulative_count, course_id=COURSE_ID, mode=None, sales=None):
         row = {'course_id': course_id, 'date': date, 'count': count, 'cumulative_count': cumulative_count}
         if mode:
             row['mode'] = mode
+        if sales:
+            row.update(zip(('b2b_count', 'b2c_count', 'subscription_count', 'alacarte_count'), sales))
         return row
 
     def test_resolve_date_window_for_last_days_ends_on_the_latest_date(self):
@@ -1990,6 +1992,9 @@ class InsightsSnowflakeCourseSummaryDateRangeTests(SimpleTestCase):  # pylint: d
             self.assertIn('WHERE "DATE" IN (%(date_0)s, %(date_1)s)', sql)
             self.assertIn('cumulative_count', sql)
             self.assertIn(scope, sql)
+            if table == COURSE_ENROLLMENT_DAILY_TABLE:
+                for column in ('b2b_count', 'b2c_count', 'subscription_count', 'alacarte_count'):
+                    self.assertIn(column, sql)
             self.assertEqual(params, {'date_0': self.BEFORE_START, 'date_1': self.LATEST, **COURSE_ID_PARAMS})
 
     @patch('analytics_data_api.insights_snowflake.queries.course_summaries.fetch_all')
@@ -2133,51 +2138,139 @@ class InsightsSnowflakeCourseSummaryDateRangeTests(SimpleTestCase):  # pylint: d
         self.assertEqual(summary['b2c_count'], 99)
         self.assertEqual(summary['sales_model'], 'Mixed')
 
-    def test_map_course_summary_rows_clears_the_sales_fields_for_a_range(self):
-        # The B2B/B2C and subscription/à la carte splits have no data by date yet, so a range must not show the
-        # all-time splits with range counts.
+    def test_map_course_summary_rows_uses_the_sales_counts_on_the_range_end_date(self):
+        # The B2B/B2C and subscription/à la carte counts are those on the range's last day, like count.
         summary = map_course_summary_rows(
             [self.summary_row(enrollment_modes.AUDIT, 100, 150)],
-            range_rows=[self.range_row(self.BEFORE_START, 90, 140), self.range_row(self.LATEST, 100, 150)],
+            range_rows=[
+                self.range_row(self.BEFORE_START, 90, 140, sales=(9, 81, 5, 6)),
+                self.range_row(self.LATEST, 100, 150, sales=(0, 100, 0, 7)),
+            ],
             range_mode_rows=[],
             range_window=(self.BEFORE_START, self.LATEST),
+            range_engagement_rows=[],
         )[0]
 
-        self.assertEqual(summary['count'], 100)
-        self.assertEqual(summary['cumulative_count'], 10)
-        self.assertIsNone(summary['b2b_count'])
-        self.assertIsNone(summary['b2c_count'])
+        self.assertEqual(
+            {field: summary[field] for field in ('b2b_count', 'b2c_count', 'subscription_count', 'alacarte_count')},
+            {'b2b_count': 0, 'b2c_count': 100, 'subscription_count': 0, 'alacarte_count': 7},
+        )
+        # The models follow the range: all-time is Mixed B2B/B2C and Subscription, the range only B2C and À la carte.
+        self.assertEqual(summary['sales_model'], 'B2C')
+        self.assertEqual(summary['funding_model'], 'À la carte')
+
+    def test_map_course_summary_rows_counts_zero_sales_for_a_course_without_range_rows(self):
+        summary = map_course_summary_rows(
+            [self.summary_row(enrollment_modes.AUDIT, 100, 150)],
+            range_rows=[],
+            range_mode_rows=[],
+            range_window=(self.BEFORE_START, self.LATEST),
+            range_engagement_rows=[],
+        )[0]
+
+        self.assertEqual((summary['b2b_count'], summary['b2c_count']), (0, 0))
+        self.assertEqual((summary['subscription_count'], summary['alacarte_count']), (0, 0))
         self.assertIsNone(summary['sales_model'])
-        self.assertIsNone(summary['subscription_count'])
-        self.assertIsNone(summary['alacarte_count'])
         self.assertIsNone(summary['funding_model'])
 
-    def test_map_course_summary_rows_clears_the_engagement_fields_for_a_range(self):
-        # engagement_rate is computed in _postprocess_course_summary, so the range must clear it after that step.
-        all_time = map_course_summary_rows([self.summary_row(enrollment_modes.AUDIT, 100, 150)])[0]
+    def test_map_course_summary_rows_counts_the_learners_engaged_in_the_range(self):
+        # engagement_rate is total_engagements of the range over the count on its end date.
         summary = map_course_summary_rows(
             [self.summary_row(enrollment_modes.AUDIT, 100, 150)],
-            range_rows=[self.range_row(self.LATEST, 100, 150)],
+            range_rows=[self.range_row(self.LATEST, 80, 150)],
             range_mode_rows=[],
             range_window=(self.BEFORE_START, self.LATEST),
+            range_engagement_rows=[{'course_id': COURSE_ID, 'total_engagements': 20}],
         )[0]
 
-        self.assertEqual((all_time['total_engagements'], all_time['engagement_rate']), (3, 0.03))
+        self.assertEqual(summary['total_engagements'], 20)
+        self.assertEqual(summary['engagement_rate'], 0.25)
+
+    def test_map_course_summary_rows_counts_zero_engagements_without_learners_in_the_range(self):
+        summary = map_course_summary_rows(
+            [self.summary_row(enrollment_modes.AUDIT, 100, 150)],
+            range_rows=[self.range_row(self.LATEST, 80, 150)],
+            range_mode_rows=[],
+            range_window=(self.BEFORE_START, self.LATEST),
+            range_engagement_rows=[{'course_id': SECOND_COURSE_ID, 'total_engagements': 20}],
+        )[0]
+
+        self.assertEqual(summary['total_engagements'], 0)
+        self.assertEqual(summary['engagement_rate'], 0.0)
+
+    def test_map_course_summary_rows_keeps_engagement_none_without_engagement_data(self):
+        # A course run that started before completion data begins has no engagement data, for any range too.
+        row = self.summary_row(enrollment_modes.AUDIT, 100, 150)
+        row['total_engagements'] = None
+        summary = map_course_summary_rows(
+            [row],
+            range_rows=[self.range_row(self.LATEST, 80, 150)],
+            range_mode_rows=[],
+            range_window=(self.BEFORE_START, self.LATEST),
+            range_engagement_rows=[{'course_id': COURSE_ID, 'total_engagements': 20}],
+        )[0]
+
         self.assertIsNone(summary['total_engagements'])
         self.assertIsNone(summary['engagement_rate'])
 
-    def test_clear_fields_without_range_data(self):
-        summary = {field: 1 for field in FIELDS_WITHOUT_RANGE_DATA}
-        summary['count'] = 5
+    def test_map_course_summary_rows_prefers_canonical_engagement_rows(self):
+        summary = map_course_summary_rows(
+            [self.summary_row(enrollment_modes.AUDIT, 100, 150)],
+            range_rows=[self.range_row(self.LATEST, 80, 150)],
+            range_mode_rows=[],
+            range_window=(self.BEFORE_START, self.LATEST),
+            range_engagement_rows=[
+                {'course_id': LEGACY_COURSE_ID, 'total_engagements': 999},
+                {'course_id': COURSE_ID, 'total_engagements': 20},
+            ],
+        )[0]
 
-        _clear_fields_without_range_data(summary)
+        self.assertEqual(summary['total_engagements'], 20)
 
-        self.assertEqual(summary, {**{field: None for field in FIELDS_WITHOUT_RANGE_DATA}, 'count': 5})
-        empty = {'count': 5}
-        _clear_fields_without_range_data(empty)
-        self.assertEqual(empty, {'count': 5})
+    @patch('analytics_data_api.insights_snowflake.queries.course_summaries.fetch_all')
+    @patch('analytics_data_api.insights_snowflake.queries.course_summaries.get_qualified_table_name')
+    def test_range_engagement_query_counts_distinct_learners_of_the_requested_courses(
+            self, mock_get_table_name, mock_fetch_all,
+    ):
+        mock_get_table_name.side_effect = 'PROD.INSIGHTS.{}'.format
+        canonical_course_id, legacy_course_id = get_course_id_variants(COURSE_ID)
+
+        get_course_range_engagement_rows(
+            course_ids=[COURSE_ID, COURSE_ID], after_date=self.BEFORE_START, end_date=self.LATEST,
+        )
+
+        mock_get_table_name.assert_called_with(COURSE_ENGAGED_LEARNERS_DAILY_TABLE)
+        sql, params = mock_fetch_all.call_args[0]
+        self.assertIn('COUNT(DISTINCT user_id) AS total_engagements', sql)
+        self.assertIn('FROM PROD.INSIGHTS.COURSE_ENGAGED_LEARNERS_DAILY', sql)
+        self.assertIn('engaged_date > %(after_date)s', sql)
+        self.assertIn('engaged_date <= %(end_date)s', sql)
+        self.assertIn('AND course_id IN (%(course_id_0)s, %(course_id_1)s)', sql)
+        self.assertIn('GROUP BY course_id', sql)
+        self.assertNotIn('EXISTS', sql)
+        self.assertEqual(params, {
+            'after_date': self.BEFORE_START,
+            'end_date': self.LATEST,
+            'course_id_0': canonical_course_id,
+            'course_id_1': legacy_course_id,
+        })
+
+    @patch('analytics_data_api.insights_snowflake.queries.course_summaries.fetch_all')
+    @patch(
+        'analytics_data_api.insights_snowflake.queries.course_summaries.get_qualified_table_name',
+        Mock(return_value='PROD.INSIGHTS.COURSE_ENGAGED_LEARNERS_DAILY')
+    )
+    def test_range_engagement_query_without_course_ids_reads_every_course(self, mock_fetch_all):
+        get_course_range_engagement_rows(
+            after_date=datetime.datetime(2026, 10, 20, 5), end_date=self.LATEST,
+        )
+
+        sql, params = mock_fetch_all.call_args[0]
+        self.assertNotIn('course_id IN', sql)
+        self.assertEqual(params, {'after_date': self.BEFORE_START, 'end_date': self.LATEST})
 
     @patch('analytics_data_api.insights_snowflake.service.map_course_summary_rows')
+    @patch('analytics_data_api.insights_snowflake.service.get_course_range_engagement_rows')
     @patch('analytics_data_api.insights_snowflake.service.get_course_range_mode_enrollment_rows')
     @patch('analytics_data_api.insights_snowflake.service.get_course_range_enrollment_rows')
     @patch('analytics_data_api.insights_snowflake.service.get_course_enrollment_latest_date')
@@ -2188,18 +2281,23 @@ class InsightsSnowflakeCourseSummaryDateRangeTests(SimpleTestCase):  # pylint: d
             mock_get_latest_date,
             mock_get_range_rows,
             mock_get_range_mode_rows,
+            mock_get_engagement_rows,
             mock_map_rows,
     ):
         mock_get_summary_rows.return_value = summary_rows = [{'course_id': COURSE_ID}]
         mock_get_latest_date.return_value = self.LATEST
         mock_get_range_rows.return_value = range_rows = [{'course_id': COURSE_ID}]
         mock_get_range_mode_rows.return_value = range_mode_rows = [{'course_id': COURSE_ID, 'mode': 'audit'}]
+        mock_get_engagement_rows.return_value = engagement_rows = [{'course_id': COURSE_ID, 'total_engagements': 2}]
 
         get_course_summaries(course_ids=[COURSE_ID], date_range={'last_days': 4})
 
         dates = [self.BEFORE_START, self.LATEST]
         mock_get_range_rows.assert_called_once_with(course_ids=[COURSE_ID], dates=dates)
         mock_get_range_mode_rows.assert_called_once_with(course_ids=[COURSE_ID], dates=dates)
+        mock_get_engagement_rows.assert_called_once_with(
+            course_ids=[COURSE_ID], after_date=self.BEFORE_START, end_date=self.LATEST,
+        )
         mock_map_rows.assert_called_once_with(
             summary_rows,
             program_rows=None,
@@ -2208,9 +2306,11 @@ class InsightsSnowflakeCourseSummaryDateRangeTests(SimpleTestCase):  # pylint: d
             range_rows=range_rows,
             range_mode_rows=range_mode_rows,
             range_window=(self.BEFORE_START, self.LATEST),
+            range_engagement_rows=engagement_rows,
         )
 
     @patch('analytics_data_api.insights_snowflake.service.map_course_summary_rows')
+    @patch('analytics_data_api.insights_snowflake.service.get_course_range_engagement_rows')
     @patch('analytics_data_api.insights_snowflake.service.get_course_range_mode_enrollment_rows')
     @patch('analytics_data_api.insights_snowflake.service.get_course_range_enrollment_rows')
     @patch('analytics_data_api.insights_snowflake.service.get_course_enrollment_latest_date')
@@ -2221,6 +2321,7 @@ class InsightsSnowflakeCourseSummaryDateRangeTests(SimpleTestCase):  # pylint: d
             mock_get_latest_date,
             mock_get_range_rows,
             mock_get_range_mode_rows,
+            mock_get_engagement_rows,
             _mock_map_rows,
     ):
         mock_get_summary_rows.return_value = []
@@ -2233,8 +2334,11 @@ class InsightsSnowflakeCourseSummaryDateRangeTests(SimpleTestCase):  # pylint: d
 
         mock_get_range_rows.assert_called_once_with(course_ids=None, dates=[self.LATEST])
         mock_get_range_mode_rows.assert_called_once_with(course_ids=None, dates=[self.LATEST])
+        # A range after the latest date is empty: no learner engaged after the latest date, up to it.
+        mock_get_engagement_rows.assert_called_once_with(course_ids=None, after_date=self.LATEST, end_date=self.LATEST)
 
     @patch('analytics_data_api.insights_snowflake.service.map_course_summary_rows')
+    @patch('analytics_data_api.insights_snowflake.service.get_course_range_engagement_rows')
     @patch('analytics_data_api.insights_snowflake.service.get_course_range_mode_enrollment_rows')
     @patch('analytics_data_api.insights_snowflake.service.get_course_range_enrollment_rows')
     @patch('analytics_data_api.insights_snowflake.service.get_course_enrollment_latest_date')
@@ -2245,6 +2349,7 @@ class InsightsSnowflakeCourseSummaryDateRangeTests(SimpleTestCase):  # pylint: d
             mock_get_latest_date,
             mock_get_range_rows,
             mock_get_range_mode_rows,
+            mock_get_engagement_rows,
             mock_map_rows,
     ):
         mock_get_summary_rows.return_value = summary_rows = []
@@ -2254,6 +2359,7 @@ class InsightsSnowflakeCourseSummaryDateRangeTests(SimpleTestCase):  # pylint: d
 
         mock_get_range_rows.assert_not_called()
         mock_get_range_mode_rows.assert_not_called()
+        mock_get_engagement_rows.assert_not_called()
         mock_map_rows.assert_called_once_with(
             summary_rows,
             program_rows=None,
@@ -2262,6 +2368,7 @@ class InsightsSnowflakeCourseSummaryDateRangeTests(SimpleTestCase):  # pylint: d
             range_rows=[],
             range_mode_rows=[],
             range_window=None,
+            range_engagement_rows=[],
         )
 
 
