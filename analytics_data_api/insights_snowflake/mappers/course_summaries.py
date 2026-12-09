@@ -27,18 +27,6 @@ SUMMARY_META_FIELDS = (
 COURSE_RUN_FIELDS = ('total_engagements',)
 # The counts that follow a date range: the count on its end date, and the enrollments made in it (cumulative_count).
 RANGE_COUNT_FIELDS = ('count', 'cumulative_count')
-# Fields that have no data by date yet. With a date range they are None, so a response never mixes the range with
-# all-time values.
-FIELDS_WITHOUT_RANGE_DATA = (
-    'b2b_count',
-    'b2c_count',
-    'subscription_count',
-    'alacarte_count',
-    'sales_model',
-    'funding_model',
-    'total_engagements',
-    'engagement_rate',
-)
 
 
 def _row_value(row, name):
@@ -150,11 +138,11 @@ def _date(value):
     return value
 
 
-def _range_counts(range_rows, range_window, scope_fields):
+def _range_counts(range_rows, range_window, scope_fields, fields=RANGE_COUNT_FIELDS):
     """Return {(course ID, *scope): {'start': counts, 'end': counts}} for a date range.
 
     range_window is (the day before the range starts, the day it ends). The counts on each of those days are
-    {'count': ..., 'cumulative_count': ...}; a course or mode without a row on a day has no entry for it.
+    {field: value} for the given fields; a course or mode without a row on a day has no entry for it.
     """
     if not range_window:
         return {}
@@ -163,7 +151,7 @@ def _range_counts(range_rows, range_window, scope_fields):
     range_rows = _drop_legacy_rows_when_canonical_exists(range_rows, ('date',) + scope_fields)
     for row in range_rows:
         key = (_course_id(row),) + tuple(_row_value(row, field) for field in scope_fields)
-        values = {field: _count_value(row, field) for field in RANGE_COUNT_FIELDS}
+        values = {field: int(_optional_row_value(row, field) or 0) for field in fields}
         date = _date(_row_value(row, 'date'))
         if date == before_start:
             counts.setdefault(key, {})['start'] = values
@@ -172,30 +160,45 @@ def _range_counts(range_rows, range_window, scope_fields):
     return counts
 
 
-def _counts_in_range(counts):
-    """Return the count on the range's end date and the enrollments made in the range (0 without rows)."""
+def _counts_in_range(counts, end_fields=()):
+    """Return the count on the range's end date and the enrollments made in the range (0 without rows), and the
+    end_fields counts on the range's end date."""
     counts = counts or {}
     start = counts.get('start', {})
     end = counts.get('end', {})
-    return {
+    range_counts = {
         'count': end.get('count', 0),
         'cumulative_count': end.get('cumulative_count', 0) - start.get('cumulative_count', 0),
     }
+    range_counts.update({field: end.get(field, 0) for field in end_fields})
+    return range_counts
 
 
 def _apply_date_range(summary, course_counts, mode_counts):
-    """Replace the counts of a summary with those of the date range; the other fields stay as they are."""
+    """Replace the counts of a summary with those of the date range: count, cumulative_count, and the B2B/B2C and
+    subscription/à la carte counts on the range's end date. The other fields stay as they are."""
     course_id = summary['course_id']
-    summary.update(_counts_in_range(course_counts.get((course_id,))))
+    summary.update(_counts_in_range(course_counts.get((course_id,)), end_fields=SALES_COUNT_FIELDS))
     for mode, mode_summary in summary['enrollment_modes'].items():
         mode_summary.update(_counts_in_range(mode_counts.get((course_id, mode))))
 
 
-def _clear_fields_without_range_data(summary):
-    """Set to None the fields that can't follow a date range yet (see FIELDS_WITHOUT_RANGE_DATA)."""
-    for field in FIELDS_WITHOUT_RANGE_DATA:
-        if field in summary:
-            summary[field] = None
+def _engaged_learners_by_course(engagement_rows):
+    """Return the distinct learners who engaged in the date range, keyed by course ID."""
+    engagement_rows = _drop_legacy_rows_when_canonical_exists(engagement_rows, ())
+    return {
+        _course_id(row): _count_value(row, 'total_engagements')
+        for row in engagement_rows
+    }
+
+
+def _apply_range_engagements(summary, engaged_learners):
+    """Replace Total Engagements with the distinct learners who engaged in the date range (0 without any).
+
+    A course run without engagement data (None: it started before completion data begins) stays None.
+    """
+    if summary['total_engagements'] is not None:
+        summary['total_engagements'] = engaged_learners.get(summary['course_id'], 0)
 
 
 def _postprocess_course_summary(summary, exclude=None):
@@ -226,6 +229,7 @@ def map_course_summary_rows(  # pylint: disable=too-many-positional-arguments
         range_rows=None,
         range_mode_rows=None,
         range_window=None,
+        range_engagement_rows=None,
 ):
     """Group course summary rows into one API item per course.
 
@@ -233,6 +237,10 @@ def map_course_summary_rows(  # pylint: disable=too-many-positional-arguments
     range: the count on its end date and the enrollments made in it. range_rows and range_mode_rows are the course
     and mode enrollment rows on the dates of range_window: (the day before the range starts, the day it ends). The
     window is None when there is no enrollment data at all, and every range count is then 0.
+
+    With a date range, the B2B/B2C and subscription/à la carte counts are also those on the range's end date (the
+    sales and funding models follow them), and total_engagements is the distinct learners who engaged in the range,
+    from range_engagement_rows; engagement_rate divides it by the count on the end date.
     """
     summary_rows = _drop_legacy_rows_when_canonical_exists(summary_rows, ('enrollment_mode',))
     rows = sorted(
@@ -246,8 +254,11 @@ def map_course_summary_rows(  # pylint: disable=too-many-positional-arguments
     recent_counts = _recent_counts_by_course(recent_rows) if recent_rows is not None else None
     has_date_range = range_rows is not None
     if has_date_range:
-        course_range_counts = _range_counts(range_rows, range_window, ())
+        course_range_counts = _range_counts(
+            range_rows, range_window, (), fields=RANGE_COUNT_FIELDS + SALES_COUNT_FIELDS,
+        )
         mode_range_counts = _range_counts(range_mode_rows or [], range_window, ('mode',))
+        engaged_learners = _engaged_learners_by_course(range_engagement_rows or [])
     summaries = []
 
     for course_id, group in groupby(rows, _course_id):
@@ -270,11 +281,12 @@ def map_course_summary_rows(  # pylint: disable=too-many-positional-arguments
                 for field in COUNT_FIELDS + SALES_COUNT_FIELDS
             })
 
-        summary['sales_model'] = _model(summary, SALES_MODEL_LABELS)
-        summary['funding_model'] = _model(summary, FUNDING_MODEL_LABELS)
-
         if has_date_range:
             _apply_date_range(summary, course_range_counts, mode_range_counts)
+            _apply_range_engagements(summary, engaged_learners)
+
+        summary['sales_model'] = _model(summary, SALES_MODEL_LABELS)
+        summary['funding_model'] = _model(summary, FUNDING_MODEL_LABELS)
 
         if recent_counts is not None:
             summary['recent_count_change'] = summary['count'] - recent_counts.get(course_id, 0)
@@ -283,8 +295,6 @@ def map_course_summary_rows(  # pylint: disable=too-many-positional-arguments
             summary['programs'] = programs.get(course_id, [])
 
         summary = _postprocess_course_summary(summary, exclude=exclude)
-        if has_date_range:
-            _clear_fields_without_range_data(summary)
         summaries.append(summary)
 
     return summaries
