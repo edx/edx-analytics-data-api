@@ -179,6 +179,15 @@ class InsightsSnowflakeCourseIdTests(SimpleTestCase):
     def test_get_course_id_variants_preserves_specialized_course_keys(self):
         self.assertEqual(get_course_id_variants(CCX_COURSE_ID), (CCX_COURSE_ID, None))
 
+    def test_get_course_id_variants_keeps_more_course_runs_than_the_old_cache_size(self):
+        # Repeated passes over more course runs than the previous cache size (4096) parse each key only once.
+        course_ids = ['course-v1:edX+Course{}+run'.format(index) for index in range(5000)]
+        for _ in range(2):
+            for course_id in course_ids:
+                get_course_id_variants(course_id)
+
+        self.assertEqual(get_course_id_variants.cache_info().misses, len(course_ids))
+
     def test_get_response_course_id_preserves_invalid_stored_values(self):
         self.assertIsNone(get_response_course_id(None))
         self.assertEqual(get_response_course_id('not-a-course-key'), 'not-a-course-key')

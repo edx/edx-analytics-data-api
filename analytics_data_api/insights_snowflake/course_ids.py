@@ -5,8 +5,13 @@ from functools import lru_cache
 from opaque_keys import InvalidKeyError
 from opaque_keys.edx.keys import CourseKey
 
+# Course summaries map every course run several times per request (summary, range and mode rows), so the cache must
+# hold all of them: with fewer entries than course runs (about 37,000 in 2026), each pass evicts the IDs the next one
+# needs and every call parses its key again. An entry is a few small strings.
+COURSE_ID_CACHE_SIZE = 65536
 
-@lru_cache(maxsize=4096)
+
+@lru_cache(maxsize=COURSE_ID_CACHE_SIZE)
 def get_course_id_variants(course_id):
     """Return the supported storage forms for a course key.
 
