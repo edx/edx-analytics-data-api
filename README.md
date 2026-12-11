@@ -14,7 +14,7 @@
 | analytics\_data\_api/docker\_gunicorn\_configuration.py                               |        6 |        6 |        0 |        0 |      0% |      6-13 |
 | analytics\_data\_api/insights\_snowflake/\_\_init\_\_.py                              |        0 |        0 |        0 |        0 |    100% |           |
 | analytics\_data\_api/insights\_snowflake/client.py                                    |       33 |        0 |        6 |        0 |    100% |           |
-| analytics\_data\_api/insights\_snowflake/course\_ids.py                               |       72 |        0 |       20 |        0 |    100% |           |
+| analytics\_data\_api/insights\_snowflake/course\_ids.py                               |       73 |        0 |       20 |        0 |    100% |           |
 | analytics\_data\_api/insights\_snowflake/mappers/\_\_init\_\_.py                      |        0 |        0 |        0 |        0 |    100% |           |
 | analytics\_data\_api/insights\_snowflake/mappers/activity.py                          |       24 |        0 |        6 |        0 |    100% |           |
 | analytics\_data\_api/insights\_snowflake/mappers/course\_summaries.py                 |      149 |        0 |       52 |        0 |    100% |           |
@@ -48,7 +48,7 @@
 | analytics\_data\_api/renderers.py                                                     |       41 |        0 |       16 |        0 |    100% |           |
 | analytics\_data\_api/snowflake\_client.py                                             |       68 |        0 |       16 |        1 |     99% | 141-\>143 |
 | analytics\_data\_api/tests/\_\_init\_\_.py                                            |        0 |        0 |        0 |        0 |    100% |           |
-| analytics\_data\_api/tests/test\_insights\_snowflake.py                               |     1024 |        0 |       20 |        0 |    100% |           |
+| analytics\_data\_api/tests/test\_insights\_snowflake.py                               |     1030 |        0 |       24 |        0 |    100% |           |
 | analytics\_data\_api/tests/test\_middleware.py                                        |       38 |        0 |        0 |        0 |    100% |           |
 | analytics\_data\_api/tests/test\_monitoring.py                                        |       57 |        0 |        0 |        0 |    100% |           |
 | analytics\_data\_api/tests/test\_renderers.py                                         |       37 |        0 |        0 |        0 |    100% |           |
@@ -93,7 +93,7 @@
 | analytics\_data\_api/v0/views/videos.py                                               |       25 |        0 |        4 |        0 |    100% |           |
 | analytics\_data\_api/v1/\_\_init\_\_.py                                               |        0 |        0 |        0 |        0 |    100% |           |
 | analytics\_data\_api/v1/urls.py                                                       |       11 |        0 |        2 |        0 |    100% |           |
-| **TOTAL**                                                                             | **5593** |   **71** |  **656** |   **25** | **98%** |           |
+| **TOTAL**                                                                             | **5600** |   **71** |  **660** |   **25** | **98%** |           |
 
 
 ## Setup coverage badge
